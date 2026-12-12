@@ -20,7 +20,7 @@
 - LLM：OpenAI API，模型由 `.env` 的 `OPENAI_MODEL` 控制（預設 `gpt-4.1-mini`）。預算約 5 美金，避免不必要的呼叫。
 - 結構化輸出：`client.responses.parse(..., text_format=PydanticModel)`。
 - 所有 LLM 呼叫經過 `src/comic_agent/llm.py` 的 `structured_call()`，自帶磁碟快取 `.cache/llm/`；可附圖（`images=`）、可設 temperature。
-- Reflection 評審用 `gpt-4.1`（mini 會漏看明顯物件）；分鏡仍用 `.env` 的 `OPENAI_MODEL`。累計 API 花費約 0.7 美金（2026-10-14）。
+- Reflection 評審用 `gpt-4.1`（mini 會漏看明顯物件）；分鏡仍用 `.env` 的 `OPENAI_MODEL`。累計 API 花費約 0.86 美金（2026-12-12）。
 - 圖像：HuggingFace `diffusers`、`peft`（LoRA）、`open_clip`。
 
 ## 專案結構
@@ -95,7 +95,7 @@ GitHub：<https://github.com/77JoyWang77/1151-AI-Final>（`main`），Colab 以 
 
 評估（CPU，`scripts/run_eval.py`）已完成 A vs B@0.3 與 scale 掃描：去背後角色一致性 0.572 → 0.717（+25%，4/5 篇提升），代價為 CLIP −8.6%、構圖多樣性 −38%；細節見 `docs/research_notes.md` 7.1、7.2。
 
-待使用者做（2026-12-12 確認尚未開始，`data/human_eval/` 還不存在）：`python scripts/run_rating.py` 評 16 張（A 與 B_s0.3 的同樣 8 格），再跑 `analyze_ratings.py`。
+人工抽查完成（2026-12-12，16 張）：人評 B 角色一致 4.50 vs A 2.50，但劇情 1.38 vs 2.75；GPT 評審原本對視線／朝向放水（kappa −0.05），加強制視線檢查後 81%、kappa 0.48。細節見 `docs/research_notes.md` 7.4。
 
 下一步：依挑選規則重選故事 1、2、3 的參考圖後重跑 B（需 GPU）；Colab 執行 `03_reflect_regen.ipynb`（先對重跑後的 B，預估 0.5–0.75 美金），比較 `<方案>` 與 `<方案>_R` 做 reflection 消融（2026-12-12 確認 Drive 上尚無 `_R` 結果、參考圖也還沒重選）；視需要加「畫風一致性」指標與 InstantStyle。
 

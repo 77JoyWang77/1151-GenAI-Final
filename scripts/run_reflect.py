@@ -3,6 +3,7 @@
 用法：
     python scripts/run_reflect.py --scheme B_s0.3
     python scripts/run_reflect.py --scheme A --stories 1 2
+    python scripts/run_reflect.py --scheme A --rated-only   # 只跑人工抽查的 8 格
 
 結果有快取（.cache/llm/），同一張圖重跑不花錢；實際的重新生圖在 Colab 進行。
 """
@@ -16,6 +17,7 @@ sys.stdout.reconfigure(encoding="utf-8")  # Windows 終端機預設 cp950，印�
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from comic_agent import human_eval as he  # noqa: E402
 from comic_agent import llm, render  # noqa: E402
 from comic_agent.reflect import REVIEW_MODEL, decide, review_panel  # noqa: E402
 
@@ -31,13 +33,17 @@ def main():
     ap.add_argument("--stories", nargs="+", type=int, default=[1, 2, 3, 4, 5])
     ap.add_argument("--model", default=None)
     ap.add_argument("--out", default="outputs/reflect")
+    ap.add_argument("--rated-only", action="store_true", help="只檢查人工抽查的 8 個位置（驗證評審 prompt 用，較省錢）")
     args = ap.parse_args()
 
     boards = render.load_frozen_storyboards(ROOT / "data" / "storyboards")
+    rated = set(he.sample_positions(boards)) if args.rated_only else None
     rows = []
     for story_no in args.stories:
         board = boards[story_no]
         for panel in board["panels"]:
+            if rated is not None and (story_no, panel["index"]) not in rated:
+                continue
             png = Path(args.render_root) / args.scheme / f"story_{story_no}" / f"panel_{panel['index']:02d}.png"
             if not png.exists():
                 print(f"[略過] 缺圖 {png}")
