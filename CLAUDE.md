@@ -76,12 +76,12 @@ data/storyboards/     凍結的 5 份實驗分鏡（納入版本控制，供 Col
 - 不要提交 `.env`、`.cache/`、`outputs/`、`*.safetensors`。
 - Colab 存回 GitHub 時，路徑開頭不能有空格（OneDrive 無法同步，需用 `git mv` 修正）；Colab Secrets 的 `GH_TOKEN` 只能放 GitHub token（repo 是 public，通常不需要）。
 
-## 目前進度（2026-10-14）
+## 目前進度（2026-12-12 檢查；最後一次實作為 2026-10-14）
 
 | 階段 | 狀態 |
 |---|---|
 | 1. 分鏡 Agent | **完成**：5 個實驗主題皆產出合法分鏡並凍結於 `data/storyboards/`。驗證涵蓋格數、未定義角色、每格最多 2 角色、SD prompt 粗估 ≤ 75 tokens；不合格自動重試一次、只快取合格結果 |
-| 2. Colab 跑通 SDXL 逐格生圖 | 流程已在 Colab 跑通（watercolor 版 30 格：同 seed 像素差 0、每格 25 秒、實際 tokens 最長 61、實際/粗估 1.09 → `MAX_CLIP_TOKENS=68`）。畫風比較後改用 gouache，**方案 A 需以新畫風重跑** |
+| 2. Colab 跑通 SDXL 逐格生圖 | 流程已在 Colab 跑通（watercolor 版 30 格：同 seed 像素差 0、每格 25 秒、實際 tokens 最長 61、實際/粗估 1.09 → `MAX_CLIP_TOKENS=68`）。畫風比較後改用 gouache；**方案 A 已以 gouache 重跑完成**（Drive `render/A` 每格 json 記錄為 gouache） |
 | 3. IP-Adapter、LoRA | IP-Adapter（方案 B）提前進行：`02_ip_adapter.ipynb` 已在 Colab 跑完 30 格（scale 0.3），待依挑選規則重選參考圖。LoRA 未開始 |
 | 4. Reflection loop | 看圖檢查完成（gpt-4.1，A／B 各 30 格，抽查動作判斷合理 94%）；重生 notebook `03_reflect_regen.ipynb` 已寫好並以假 GPU／假 GPT 乾跑通過，**尚未在 Colab 執行** |
 | 5. 排版、Gradio、一致性實驗 | 排版完成（`make_book.py`，A 與 B@0.3 各 5 本）；一致性實驗 A vs B 完成；Gradio 骨架完成（本機示範模式，已用 gradio_client 走完整流程）；SDXL renderer 未接（需 GPU） |
@@ -95,10 +95,10 @@ GitHub：<https://github.com/77JoyWang77/1151-AI-Final>（`main`），Colab 以 
 
 評估（CPU，`scripts/run_eval.py`）已完成 A vs B@0.3 與 scale 掃描：去背後角色一致性 0.572 → 0.717（+25%，4/5 篇提升），代價為 CLIP −8.6%、構圖多樣性 −38%；細節見 `docs/research_notes.md` 7.1、7.2。
 
-待使用者做：`python scripts/run_rating.py` 評 16 張（A 與 B_s0.3 的同樣 8 格），再跑 `analyze_ratings.py`。
+待使用者做（2026-12-12 確認尚未開始，`data/human_eval/` 還不存在）：`python scripts/run_rating.py` 評 16 張（A 與 B_s0.3 的同樣 8 格），再跑 `analyze_ratings.py`。
 
-下一步：依挑選規則重選故事 1、2、3 的參考圖後重跑 B（需 GPU）；Colab 執行 `03_reflect_regen.ipynb`（先對重跑後的 B，預估 0.5–0.75 美金），比較 `<方案>` 與 `<方案>_R` 做 reflection 消融；視需要加「畫風一致性」指標與 InstantStyle。
+下一步：依挑選規則重選故事 1、2、3 的參考圖後重跑 B（需 GPU）；Colab 執行 `03_reflect_regen.ipynb`（先對重跑後的 B，預估 0.5–0.75 美金），比較 `<方案>` 與 `<方案>_R` 做 reflection 消融（2026-12-12 確認 Drive 上尚無 `_R` 結果、參考圖也還沒重選）；視需要加「畫風一致性」指標與 InstantStyle。
 
 方案 B 已在 Colab 跑完（參考圖 6／7／5／8／8、掃描 0.2–0.4、30 格 @0.3；結果在 Drive，本機可由 `G:\我的雲端硬碟\02 課程\1151-AI-Final\outputs\render`（Colab 為 `/content/drive/MyDrive/02 課程/1151-AI-Final`） 直接讀取）。0.3 讓臉、服裝、畫風跨格一致；參考圖的構圖、背景（含素色底色）、顏色、姿勢都會被照抄並壓過 prompt。細節與參考圖挑選規則見 `docs/research_notes.md` 第七節；建議依規則重選故事 1、2、3 的參考圖後重跑（需 GPU）。
 
-watercolor 版觀察（待 gouache 重跑後確認）：單色系動物角色光靠 prompt 就相當一致，多色外觀的人類角色有屬性綁定錯置（顏色互換）；劇情關鍵物件常漏畫；shot_type 幾乎被忽略。
+watercolor 版觀察（gouache 版 A 已重跑，但這些觀察尚未在 gouache 版上重新確認）：單色系動物角色光靠 prompt 就相當一致，多色外觀的人類角色有屬性綁定錯置（顏色互換）；劇情關鍵物件常漏畫；shot_type 幾乎被忽略。
