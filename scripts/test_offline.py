@@ -163,6 +163,17 @@ def test_reflect():
                                                E(element="螃蟹", kind="object", status="cannot_tell")],
                         problems=[], revised_image_prompt="")
     assert reflect.decide(smile)[0] == "pass"  # 表情與看不到的元素不觸發重生
+    # 視線：要求 looking up 卻正面看鏡頭 → 視同缺漏；有改寫就改 prompt，否則換 seed
+    off = review(revised="girl seen from behind, looking up at night sky")
+    off.gaze, off.facing = "mismatch", "camera"
+    assert reflect.decide(off)[0] == "revise_prompt" and reflect.review_score(off)[0] == 1
+    off.revised_image_prompt = ""
+    assert reflect.decide(off)[0] == "reseed"
+    assert reflect.decide(review())[0] == "pass" and review().gaze == "not_required"  # 舊快取沒有 gaze 欄位仍可讀
+    assert reflect.gaze_requirement("girl standing by window looking up, night sky, warm light") == "girl standing by window looking up"
+    assert reflect.gaze_requirement("bear talking to small butterfly, colorful flowers") == "bear talking to small butterfly"
+    assert reflect.gaze_requirement("fox happily hugging birthday cake, cozy kitchen") == ""
+    assert reflect.gaze_requirement("bear looking worried, empty hat hook") == ""  # 表情不是視線
     assert reflect.attribute_checklist("young girl, curly brown hair, ") == ["young girl", "curly brown hair"]
 
     with tempfile.TemporaryDirectory() as tmp:

@@ -49,6 +49,7 @@ def main():
                 "scheme": args.scheme, "story": story_no, "panel": panel["index"], "action": action,
                 "attr_match": f"{sum(a.status == 'match' for a in seen)}/{len(seen)}",
                 "missing": "；".join(e.element for e in review.elements if e.status == "absent" and e.kind != "expression"),
+                "gaze": f"{review.gaze}（{review.facing}）",
                 "problems": "；".join(f"{p.kind}：{p.detail}" for p in review.problems),
                 "description": review.description,
                 "revised_image_prompt": review.revised_image_prompt,

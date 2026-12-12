@@ -63,7 +63,7 @@ def main():
         mp = sum(human[k]["plot"] for k in ks) / len(ks)
         print(f"- {sc}：角色一致 {mi:.2f}、劇情符合 {mp:.2f}（{len(ks)} 張）")
 
-    print("\n## 人 vs GPT：劇情是否符合（人 ≥ 4 vs GPT 沒有回報缺漏元素）")
+    print("\n## 人 vs GPT：劇情是否符合（人的劇情分 ≥ 4 vs GPT 判定 pass）")
     pairs = []
     for sc in schemes:
         f = ROOT / "outputs" / "reflect" / f"reflect_{sc}.csv"
@@ -71,16 +71,18 @@ def main():
             print(f"- {sc}：沒有 GPT 檢查結果（先跑 run_reflect.py --scheme {sc}），略過")
             continue
         with f.open(encoding="utf-8-sig") as fh:
-            gpt = {(int(r["story"]), int(r["panel"])): not r["missing"].strip() for r in csv.DictReader(fh)}
+            # GPT 合格 = decide() 判定 pass；只看 missing 會漏算多出角色、外觀不符等觸發重生的情況
+            gpt = {(int(r["story"]), int(r["panel"])): r["action"] == "pass" for r in csv.DictReader(fh)}
         for k, v in human.items():
             if k[0] == sc and (k[1], k[2]) in gpt:
-                pairs.append((v["plot"] >= GOOD, gpt[(k[1], k[2])]))
+                pairs.append((v["plot"] >= GOOD, gpt[(k[1], k[2])], k))
     if pairs:
         hs, gs = [p[0] for p in pairs], [p[1] for p in pairs]
-        agree = sum(a == b for a, b in pairs) / len(pairs)
+        agree = sum(a == b for a, b, _ in pairs) / len(pairs)
         kappa = he.cohen_kappa(hs, gs)
         print(f"- 一致率 {agree:.0%}（{len(pairs)} 張），Cohen's kappa {kappa if kappa is None else round(kappa, 2)}")
-        print(f"- 人說合格、GPT 說缺漏：{sum(h and not g for h, g in pairs)}；人說不合格、GPT 說沒缺漏：{sum(g and not h for h, g in pairs)}")
+        print(f"- 人說合格、GPT 要重生：{sum(h and not g for h, g, _ in pairs)}；人說不合格、GPT 判 pass：{sum(g and not h for h, g, _ in pairs)}")
+        print("- 不一致的格：" + "、".join(f"{k[0]} {k[1]}-{k[2]}" for h, g, k in pairs if h != g))
 
     print("\n## 人評 vs 自動指標（Spearman 等級相關）")
     boards = render.load_frozen_storyboards(ROOT / "data" / "storyboards")

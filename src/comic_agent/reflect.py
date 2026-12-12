@@ -4,6 +4,7 @@
 動作由 decide() 依固定規則決定，比讓 GPT 直接下結論更好控制、也方便調整門檻。
 改寫的 image_prompt 仍遵守分鏡設計原則：只寫場景與動作、以角色 id 指稱、不重寫外觀。
 """
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -13,6 +14,11 @@ from .llm import structured_call
 # 評審用 gpt-4.1：實測 gpt-4.1-mini 會漏看明顯物件（大螃蟹）、誤用 problems 類型；4.1 每格約 0.009 美金
 REVIEW_MODEL = "gpt-4.1"
 ATTR_MISMATCH_LIMIT = 0.3  # 看得到的外觀屬性中，不符的比例超過這個值 → 換 seed
+# image_prompt 含這些詞 → 這格有視線／朝向要求，強制 GPT 檢查（人工抽查發現 GPT 自選元素時常略過朝向，
+# 例如要求 looking up 卻畫成正面看鏡頭，仍判通過）
+# looking 後面要接方向詞：looking worried／happy 是表情，不是視線
+GAZE_WORDS = re.compile(r"\b(looks?|looking) (at|up|down|toward|towards|around|out|into|over)\b"
+                        r"|\b(watching|watches|gazing|staring|talking to|facing)\b", re.I)
 
 
 class AttributeCheck(BaseModel):
@@ -38,12 +44,18 @@ class Problem(BaseModel):
 class PanelReview(BaseModel):
     # 放在第一個欄位：結構化輸出依欄位順序生成，先描述畫面再檢查，可減少視覺誤判
     description: str = Field(default="", description="先用 2–3 句繁體中文客觀描述畫面中看得到的角色、動作、物件與角色朝向（正面／側面／背面）")
+    facing: Literal["camera", "side", "away", "not_visible"] = Field(
+        default="not_visible", description="主角臉朝哪裡：camera＝正面看鏡頭；side＝側面；away＝背對鏡頭；not_visible＝主角不在畫面")
+    gaze: Literal["match", "mismatch", "cannot_tell", "not_required"] = Field(
+        default="not_required",
+        description="輸入的「視線／朝向要求」是否達成：沒有要求填 not_required；主角明顯看向要求的對象或方向填 match；"
+                    "看向別處（例如要求看海卻正面看鏡頭）填 mismatch")
     attributes: list[AttributeCheck] = Field(description="主角外觀屬性清單，逐項檢查，順序與輸入相同")
     elements: list[ElementCheck] = Field(description="從分鏡找出 2–4 個關鍵元素，逐項檢查是否畫出來")
     problems: list[Problem] = Field(description="外觀屬性以外的真正缺陷；沒有就空清單。看不到、無法確認、大小或細節略有差異都不是缺陷")
     revised_image_prompt: str = Field(
-        description="若有關鍵元素沒畫出來：改寫後的英文 image_prompt，只寫場景與動作、以角色 id 指稱、"
-                    "不寫外觀與畫風、不超過 25 個英文詞，缺漏的元素放在最前面；沒有缺漏則留空字串")
+        description="若有關鍵元素沒畫出來或 gaze 為 mismatch：改寫後的英文 image_prompt，只寫場景與動作、以角色 id 指稱、"
+                    "不寫外觀與畫風、不超過 25 個英文詞，缺漏的元素或朝向（例如 seen from behind）放在最前面；都沒有則留空字串")
 
 
 SYSTEM_PROMPT = """你是繪本插畫的品質檢查員。根據分鏡檢查一張生成的插畫，只回報看到的事實，不要放水也不要過度挑剔。
@@ -55,18 +67,27 @@ SYSTEM_PROMPT = """你是繪本插畫的品質檢查員。根據分鏡檢查一�
    不要把表情、情緒、光線、氣氛當成關鍵元素。判斷前先仔細看整張圖，包括前景與角落的小物件。
    只判斷「有沒有畫出來」：大小、數量、顏色、姿勢細節與描述略有差異（例如描述是小螃蟹、畫成大螃蟹）仍算有畫出來；
    動作大致符合即可（例如伸手靠近螃蟹可算「指著螃蟹」）。看不到的填 cannot_tell，不要填 absent。
+   但「看著／對著／和…說話」這類互動，角色必須朝向對象；兩者只是同框、角色卻看鏡頭，算 absent。
 3. problems 只寫五類真正的缺陷：主角重複出現、多出不該有的角色、肢體或臉部變形、畫面出現文字、
    與劇情矛盾（例如劇情說帽子不見了，角色卻戴著帽子）。外觀屬性的結果已經在 attributes，不要重複寫；
    「看不到」「無法確認」「大小或細節略有差異」都不是缺陷，不要寫進 problems。
-4. 若有關鍵元素沒畫出來，提供 revised_image_prompt；否則留空字串。
-5. element 與 problems 一律用繁體中文。"""
+4. 若有關鍵元素沒畫出來或 gaze 為 mismatch，提供 revised_image_prompt；否則留空字串。
+5. element 與 problems 一律用繁體中文。
+6. 視線／朝向：先在 facing 填主角臉朝哪裡，再判斷 gaze。正面看鏡頭的角色，除非要求的對象就在鏡頭方向，
+   否則不算「看著」畫面中的海、夕陽、河或天空；背對鏡頭面向該對象則算 match。"""
 
 USER_TEMPLATE = """劇情（這一格）：{scene}
 image_prompt：{image_prompt}
 鏡頭：{shot}
 主角 id：{hero_id}
 主角外觀屬性清單：{attributes}
-本格出現的角色：{characters}"""
+本格出現的角色：{characters}
+視線／朝向要求：{gaze}"""
+
+
+def gaze_requirement(image_prompt: str) -> str:
+    """image_prompt 中含視線／朝向詞的片段（以逗號分段）；沒有則回傳空字串。"""
+    return ", ".join(p.strip() for p in image_prompt.split(",") if GAZE_WORDS.search(p))
 
 
 def attribute_checklist(appearance: str) -> list[str]:
@@ -81,6 +102,7 @@ def review_panel(image_path, panel: dict, board: dict, model: str | None = None,
         scene=panel["scene"], image_prompt=panel["image_prompt"], shot=panel["shot_type"],
         hero_id=hero["id"], attributes=attribute_checklist(hero["appearance"]),
         characters=", ".join(panel["characters"]) or "（無）",
+        gaze=gaze_requirement(panel["image_prompt"]) or "（無）",
     )
     return structured_call(SYSTEM_PROMPT, user, PanelReview, model=model or REVIEW_MODEL, use_cache=use_cache,
                            images=[image_path], temperature=0)  # 檢查要穩定：同一張圖每次判斷相同
@@ -94,6 +116,8 @@ def decide(review: PanelReview) -> tuple[str, list[str]]:
     """
     # 只有「明確沒畫」且不是表情的元素才算缺漏：表情常因角度看不到，換 seed 或改 prompt 也難保證
     missing = [e.element for e in review.elements if e.status == "absent" and e.kind != "expression"]
+    if review.gaze == "mismatch":  # 視線不符視同缺漏動作：換 seed 很難改朝向，優先改 prompt
+        missing.append(f"視線／朝向不符（主角朝 {review.facing}）")
     if missing and review.revised_image_prompt.strip():
         return "revise_prompt", [f"缺：{m}" for m in missing]
     visible = [a for a in review.attributes if a.status != "not_visible"]
@@ -115,7 +139,7 @@ RESEED_STEP = 1000  # 換 seed：seed + 1000 × 嘗試次數，不與分鏡 seed
 
 def review_score(review: PanelReview) -> tuple[int, int, int]:
     """越小越好：(缺漏元素數, 外觀不符數, 問題數)；用來在多次嘗試中挑最好的一張。"""
-    missing = sum(e.status == "absent" and e.kind != "expression" for e in review.elements)
+    missing = sum(e.status == "absent" and e.kind != "expression" for e in review.elements) + (review.gaze == "mismatch")
     wrong = sum(a.status == "mismatch" for a in review.attributes)
     return missing, wrong, len(review.problems)
 
