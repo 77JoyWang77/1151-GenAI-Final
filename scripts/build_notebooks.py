@@ -387,12 +387,14 @@ md('''
 - 只對主角（`characters[0]`）用參考圖；故事 3 的小貓仍只靠 prompt（範圍以單一主角為底線）
 - seed、prompt、生圖參數都與方案 A 相同，差異只來自 IP-Adapter
 - 參考圖用中性站姿、白背景，降低 IP-Adapter 照抄參考圖姿勢與構圖的傾向
-- 輸出：`outputs/render/refs/`（參考圖候選）、`outputs/render/B_s{scale}/`（各 scale 的結果）
+- `REF_VIEW`：首輪用正面（`refs/`）；第二輪改 3/4 側面（`refs_side/`），因人評發現正面參考圖讓每格都正面看鏡頭
+- 輸出：`outputs/render/<refs 或 refs_side>/`（參考圖候選）、`outputs/render/B_s{scale}/`（各 scale 的結果；首輪 0.3 備份在 `B_s0.3_v1/`）
 ''')
 
 code(settings_code('''
 STORIES = [1, 2, 3, 4, 5]
 N_REF = 8                  # 每個主角的參考圖候選數（多色外觀的人類常需要較多候選才有顏色正確的）
+REF_VIEW = "three_quarter" # 參考圖視角：front（首輪，refs/）或 three_quarter（第二輪，refs_side/）
 SCALES = [0.2, 0.3, 0.4]   # IP-Adapter scale 掃描（首輪 0.5 以上已明顯照抄參考圖）
 SCAN_STORIES = [1, 3]      # 掃描用：方案 A 一致性最差的兩篇（多色外觀的人類）
 '''))
@@ -400,7 +402,8 @@ md(CLONE_MD)
 code(CLONE_CODE)
 code(PIP_CODE)
 code(imports_code('''
-ref_jobs = [r for r in render.reference_jobs(boards, N_REF) if r["story_no"] in STORIES]
+ref_jobs = [r for r in render.reference_jobs(boards, N_REF, view=REF_VIEW) if r["story_no"] in STORIES]
+REF_DIR = ref_jobs[0]["scheme"]  # refs 或 refs_side
 print(CONFIG)
 print(f"參考圖候選 {len(ref_jobs)} 張，commit {GIT_COMMIT}，輸出到 {OUT_ROOT}")
 '''))
@@ -438,7 +441,7 @@ md('''
 ''')
 
 code('''
-REF_CHOICE = {1: None, 2: 1, 3: None, 4: 4, 5: 2}  # 故事編號 → 候選編號；None = 尚未選定
+REF_CHOICE = {1: None, 2: None, 3: None, 4: None, 5: None}  # 故事編號 → 候選編號；None = 尚未選定
 
 missing = [s for s in STORIES if REF_CHOICE.get(s) is None]
 assert not missing, f"請先看上面的候選圖，為故事 {missing} 填入 REF_CHOICE"
@@ -446,7 +449,7 @@ ref_paths = {}
 for story_no in STORIES:
     job = next(j for j in ref_jobs if j["story_no"] == story_no and j["panel_index"] == REF_CHOICE[story_no])
     ref_paths[story_no] = render.panel_paths(OUT_ROOT, job)[0]
-(Path(OUT_ROOT) / "refs" / "choice.json").write_text(
+(Path(OUT_ROOT) / REF_DIR / "choice.json").write_text(
     json.dumps({str(s): REF_CHOICE[s] for s in STORIES}, indent=2), encoding="utf-8")
 display(contact_sheet(list(ref_paths.values()), cols=len(ref_paths), thumb=256,
                       labels=["selected refs: story " + ", ".join(map(str, STORIES))]))
@@ -476,7 +479,7 @@ def run_scheme_b(scale, stories):
             job,
             pipe_kwargs={"ip_adapter_image": Image.open(ref).convert("RGB")},
             record={"ip_adapter": IP_WEIGHT, "ip_scale": scale,
-                    "ref_image": f"refs/story_{job['story_no']}/{ref.name}"},
+                    "ref_image": f"{REF_DIR}/story_{job['story_no']}/{ref.name}"},
         )
         print(f"[{scheme} {k}/{len(todo)}] story {job['story_no']} panel {job['panel_index']}："
               f"{'生成' if new else '已存在，略過'}")

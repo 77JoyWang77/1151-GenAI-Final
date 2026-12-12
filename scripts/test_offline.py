@@ -337,6 +337,10 @@ def test_render_jobs():
     assert [render.protagonist(boards[n])["id"] for n in range(1, 6)] == ["lily", "bear", "boy", "fox", "girl"]
     assert all(r["prompt"].startswith(boards[r["story_no"]]["art_style"]) for r in refs)
     assert max(estimate_clip_tokens(r["prompt"]) for r in refs) <= MAX_CLIP_TOKENS
+    side = list(render.reference_jobs(boards, n_candidates=4, view="three_quarter"))
+    assert {r["scheme"] for r in side} == {"refs_side"} and [r["seed"] for r in side] == [r["seed"] for r in refs]
+    assert all("three-quarter view" in r["prompt"] for r in side)
+    assert max(estimate_clip_tokens(r["prompt"]) for r in side) <= MAX_CLIP_TOKENS
     print(f"[OK] 參考圖候選 {len(refs)} 張，主角正確，seed 與分鏡不重疊，prompt 長度在上限內")
 
 

@@ -51,6 +51,11 @@ def iter_jobs(boards: dict[int, dict], scheme: str):
 
 
 REFERENCE_VIEW = "full body, front view, standing, neutral pose, plain white background"
+# 第二輪（2026-12-12）：人評發現正面參考圖讓每格都正面看鏡頭（B 劇情 1.38 分），改試 3/4 側面
+REFERENCE_VIEWS = {
+    "front": ("refs", REFERENCE_VIEW),
+    "three_quarter": ("refs_side", "full body, three-quarter view, standing, neutral pose, plain white background"),
+}
 REFERENCE_NEGATIVE = "multiple characters, busy background, cropped"
 
 
@@ -59,19 +64,21 @@ def protagonist(board: dict) -> dict:
     return board["characters"][0]
 
 
-def reference_jobs(boards: dict[int, dict], n_candidates: int):
-    """方案 B 的角色參考圖候選：每篇主角生成 n 張正面全身立繪，供人工挑選。
+def reference_jobs(boards: dict[int, dict], n_candidates: int, view: str = "front"):
+    """方案 B 的角色參考圖候選：每篇主角生成 n 張全身立繪，供人工挑選。
 
-    沿用 iter_jobs 的欄位格式（scheme="refs"、panel_index=候選編號），
+    沿用 iter_jobs 的欄位格式（scheme=視角對應的資料夾、panel_index=候選編號），
     可直接交給 notebook 的 generate() 與 panel_paths()。
     中性站姿與白背景：降低 IP-Adapter 照抄參考圖姿勢與構圖的傾向。
+    不同視角用相同 seed：候選之間只差視角，方便比較。
     """
+    scheme, view_tags = REFERENCE_VIEWS[view]
     for story_no, sb in sorted(boards.items()):
         hero = protagonist(sb)
-        prompt = ", ".join([sb["art_style"], REFERENCE_VIEW, f"{hero['id']}: {hero['appearance']}"])
+        prompt = ", ".join([sb["art_style"], view_tags, f"{hero['id']}: {hero['appearance']}"])
         for k in range(1, n_candidates + 1):
             yield {
-                "scheme": "refs",
+                "scheme": scheme,
                 "story_no": story_no,
                 "panel_index": k,
                 "characters": [hero["id"]],
