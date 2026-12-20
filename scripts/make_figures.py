@@ -130,6 +130,11 @@ def main():
     reflect_figure([(3, 1, "小傑撐著藍色雨傘走在雨中", "藍色雨傘", 2, 5),
                     (1, 6, "莉莉牽著媽媽的手離開海邊", "莉莉牽著媽媽的手", 1, 4)], OUT / "03_reflection.png")
     results_figure(OUT / "04_results.png")
+    # 各 scale 的參考圖記錄在每格 json 的 ref_image：0.2–0.4 為 refs/6，0.5、0.7 為較早的 refs/1
+    strip_figure([("scale 0.2", "B_s0.2", 3), ("scale 0.3", "B_s0.3", 3), ("scale 0.4", "B_s0.4", 3),
+                  ("scale 0.5\n（參考圖 #1）", "B_s0.5", 3), ("scale 0.7\n（參考圖 #1）", "B_s0.7", 3)],
+                 "IP-Adapter scale 掃描：越高越一致，也越照抄參考圖", OUT / "05_scale.png",
+                 "故事 3；0.2–0.4 用參考圖 #6，0.5、0.7 用參考圖 #1。0.5 起姿勢與背景被照抄，0.7 六格幾乎同一張 → 選 0.3")
 
 
 if __name__ == "__main__":
