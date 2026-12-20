@@ -36,7 +36,7 @@ def code(s):
 def settings_code(extra):
     return '''
 # ==== 設定 ====
-REPO_URL = "https://github.com/77JoyWang77/1151-AI-Final.git"
+REPO_URL = "https://github.com/77JoyWang77/1151-GenAI-Final.git"
 REPO_DIR = "/content/1151-AI-Final"
 DRIVE_ROOT = "/content/drive/MyDrive/02 課程/1151-AI-Final"  # 生成結果存這裡
 ''' + extra.strip("\n") + '''
