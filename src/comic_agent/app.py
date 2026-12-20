@@ -66,7 +66,10 @@ def build_app(renderer, examples: dict, make_storyboard) -> gr.Blocks:
             edited = apply_dialogue_rows(board, rows)
         except ValueError as e:
             raise gr.Error(str(e))
-        pages, pdf = build_book(edited, images, boxes)
+        try:
+            pages, pdf = build_book(edited, images, boxes)
+        except Exception as e:  # 例如找不到中文字型
+            raise gr.Error(f"排版失敗：{type(e).__name__}: {e}")
         return edited, pages, str(pdf)
 
     with gr.Blocks(title="繪本生成 Agent") as app:

@@ -726,7 +726,7 @@ CPU_OFFLOAD = False        # 若出現 CUDA out of memory 改成 True（較慢�
 ''')
 md(CLONE_MD)
 code(CLONE_CODE)
-code(PIP_CODE.rstrip("\n") + " openai gradio\n")
+code(PIP_CODE.rstrip("\n") + " openai gradio\n!apt-get -qq install -y fonts-noto-cjk > /dev/null  # 排版用的中文字型\n")
 
 code('''
 import os
