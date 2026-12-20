@@ -41,6 +41,7 @@ notebooks/
   01_sdxl_baseline.ipynb  Colab：方案 A（prompt only）SDXL 逐格生圖，結果存 Drive、可續跑
   02_ip_adapter.ipynb     Colab：方案 B，主角參考圖候選 → 人工挑選 → IP-Adapter scale 掃描 → 30 格
   03_reflect_regen.ipynb  Colab：reflection loop，GPT 檢查 → 改 prompt／換 seed 重生（每格最多 3 次）→ 輸出 <方案>_R；需 Secrets 的 OPENAI_API_KEY
+  04_app.ipynb            Colab：Gradio 現場生圖（SDXLRenderer：自動產生主角參考圖 → IP-Adapter 0.3 逐格生圖）；share 連結加隨機密碼登入；需 T4 與 OPENAI_API_KEY
 scripts/
   run_storyboard.py   CLI：產生分鏡並存 outputs/storyboard.json
   test_offline.py     不呼叫 API 的測試
@@ -53,7 +54,8 @@ scripts/
   run_eval.py         評估 CLI：直接讀 G: 上的 Colab 結果，輸出 outputs/eval/*.csv
   build_notebooks.py  產生所有 notebooks/*.ipynb 的唯一來源（共用 cell 只寫一次、含語法檢查）；改 notebook 請改這裡再重跑
   set_art_style.py    統一替換凍結分鏡的 art_style 並重建 sd_prompts（不呼叫 LLM）
-runs/                 Colab「儲存至 GitHub」存回的已執行 notebook（含輸出，供檢視結果）
+  make_figures.py     發表用圖（問題對照、方案比較、reflection 前後、人評散佈圖、scale 掃描）→ outputs/figures/
+runs/                 Colab「儲存至 GitHub」存回的已執行 notebook（含輸出，供檢視結果；存回前確認輸出沒有密碼或金鑰）
 docs/proposal.md      企畫書（主版本，線上版已停止更新）
 docs/research_notes.md  相關研究調查、採用／不採用理由、待確認清單
 data/human_eval/      人工抽查評分（ratings.csv，研究資料，納入版本控制）
@@ -76,15 +78,16 @@ data/storyboards/     凍結的 5 份實驗分鏡（納入版本控制，供 Col
 - 不要提交 `.env`、`.cache/`、`outputs/`、`*.safetensors`。
 - Colab 存回 GitHub 時，路徑開頭不能有空格（OneDrive 無法同步，需用 `git mv` 修正）；Colab Secrets 的 `GH_TOKEN` 只能放 GitHub token（repo 是 public，通常不需要）。
 
-## 目前進度（2026-12-20 檢查；最後一次實作為 2026-12-12）
+## 目前進度（2026-12-21 更新）
 
 | 階段 | 狀態 |
 |---|---|
-| 1. 分鏡 Agent | **完成**：5 個實驗主題皆產出合法分鏡並凍結於 `data/storyboards/`。驗證涵蓋格數、未定義角色、每格最多 2 角色、SD prompt 粗估 ≤ 75 tokens；不合格自動重試一次、只快取合格結果 |
+| 1. 分鏡 Agent | **完成**：5 個實驗主題皆產出合法分鏡並凍結於 `data/storyboards/`。驗證涵蓋格數、未定義角色、每格最多 2 角色、SD prompt 粗估 ≤ 75 tokens；不合格自動重試兩次，重試時把驗證錯誤回饋給模型（另限制外觀 ≤ 15 英文詞）、只快取合格結果；新主題 3 個通過 2 個 |
 | 2. Colab 跑通 SDXL 逐格生圖 | 流程已在 Colab 跑通（watercolor 版 30 格：同 seed 像素差 0、每格 25 秒、實際 tokens 最長 61、實際/粗估 1.09 → `MAX_CLIP_TOKENS=68`）。畫風比較後改用 gouache；**方案 A 已以 gouache 重跑完成**（Drive `render/A` 每格 json 記錄為 gouache） |
-| 3. IP-Adapter、LoRA | IP-Adapter（方案 B）提前進行：`02_ip_adapter.ipynb` 已用第二輪參考圖重跑 30 格（scale 0.3；首輪備份 `B_s0.3_v1`）。LoRA 未開始 |
+| 3. IP-Adapter、LoRA | IP-Adapter（方案 B）提前進行：`02_ip_adapter.ipynb` 已用第二輪參考圖重跑 30 格（scale 0.3；首輪備份 `B_s0.3_v1`）。LoRA 決定不做（時間不足），報告列為未來方向 |
 | 4. Reflection loop | 看圖檢查完成（gpt-4.1，A／B 各 30 格，抽查動作判斷合理 94%）；重生 `03_reflect_regen.ipynb` 已在 Colab 對第二輪 B 跑完 → Drive `B_s0.3_R`（16/30 格最終 pass，14 格重生 3 次仍不合格） |
-| 5. 排版、Gradio、一致性實驗 | 排版完成（`make_book.py`，A 與第二輪 B@0.3 各 5 本；首輪 B 的書移到 `outputs/books/B_s0.3_v1`）；一致性實驗 A vs B 完成；Gradio 骨架完成（本機示範模式，已用 gradio_client 走完整流程）；SDXL renderer 未接（需 GPU） |
+| 5. 排版、Gradio、一致性實驗 | 排版完成（`make_book.py`，A 與第二輪 B@0.3 各 5 本；首輪 B 的書移到 `outputs/books/B_s0.3_v1`）；一致性實驗 A vs B 完成；Gradio：本機示範模式（DemoRenderer）＋ Colab 現場生圖（`04_app`，已在 T4 上走完新主題 → 分鏡 → 6 格生圖 → 重生 → 排版 PDF） |
+| 6. 繳交 | **完成（2026-12-21）**：簡報 PDF 22 頁＋ demo 影片 2:44（YouTube 不公開 <https://youtu.be/PaVpoSbAdQk>，曉臻語音，含 Colab 現場操作錄影）。簡報、影片、錄影素材在 `outputs/presentation/`（不納入版本控制）；投影片 HTML→PDF、影片合成、錄影的腳本放在 session 暫存區，沒有進 repo |
 
 已知待處理：
 
@@ -99,7 +102,7 @@ GitHub：<https://github.com/77JoyWang77/1151-GenAI-Final>（`main`），Colab �
 
 第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。GPT 評審合格率 B 30% → B_R 60%，但人評全部 15 個重生過的格（2026-12-20）劇情只 3.00 → 3.33（變好 3、變差 2，不顯著），GPT 改判 pass 的 9 格中人看得出變好的只有 2 格（4 格評審過嚴、3 格放水）；第二輪參考圖則讓人評劇情 1.38 → 3.12，兩項都贏 A。細節見 `docs/research_notes.md` 7.5、7.6。
 
-下一步：reflection 的瓶頸是 GPT 評審誤判（過嚴與放水都有），若要改進應先修評審再重跑；視需要加「畫風一致性」指標與 InstantStyle。
+未來方向（已繳交，非必要）：reflection 的瓶頸是 GPT 評審誤判（過嚴與放水都有），若要改進應先修評審再重跑；自訓角色 LoRA 並與 IP-Adapter 疊加；視需要加「畫風一致性」指標與 InstantStyle。
 
 方案 B 首輪已在 Colab 跑完（參考圖 6／7／5／8／8、掃描 0.2–0.4、30 格 @0.3；第二輪參考圖見 7.5；結果在 Drive，本機可由 `G:\我的雲端硬碟\02 課程\1151-AI-Final\outputs\render`（Colab 為 `/content/drive/MyDrive/02 課程/1151-AI-Final`） 直接讀取）。0.3 讓臉、服裝、畫風跨格一致；參考圖的構圖、背景（含素色底色）、顏色、姿勢都會被照抄並壓過 prompt。細節與參考圖挑選規則見 `docs/research_notes.md` 第七節。
 
