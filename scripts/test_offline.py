@@ -97,6 +97,11 @@ def test_human_eval():
         rs = he.load_ratings(f)
         assert [r["identity"] for r in rs] == [4, 2] and rs[0]["note"] == "臉很像"
         assert he.pending(queue, rs, "Joy") == queue[2:] and len(he.pending(queue, rs, "Other")) == 16
+        for sc, data in [("B", b"same"), ("B_R", b"same")]:  # (1,1) 同一張圖、(1,2) 重生過
+            for p, extra in [(1, b""), (2, sc.encode())]:
+                (Path(tmp) / sc / "story_1").mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / sc / "story_1" / f"panel_{p:02d}.png").write_bytes(data + extra)
+        assert he.changed_positions(tmp, "B", "B_R", [(1, 1), (1, 2)]) == [(1, 2)]
     assert he.cohen_kappa([True, False, True, False], [True, False, True, False]) == 1.0
     assert abs(he.cohen_kappa([True, True, False, False], [True, False, True, False])) < 1e-9  # 只是偶然一致
     assert abs(he.spearman([1, 2, 3, 4], [10, 20, 30, 40]) - 1) < 1e-9

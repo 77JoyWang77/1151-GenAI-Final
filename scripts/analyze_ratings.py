@@ -43,7 +43,10 @@ def per_panel_metrics(schemes, stories, boards):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ratings", default=str(ROOT / "data" / "human_eval" / "ratings.csv"))
-    ratings = he.load_ratings(ap.parse_args().ratings)
+    ap.add_argument("--pair", nargs=2, default=["B_s0.3", "B_s0.3_R"], metavar=("BEFORE", "AFTER"),
+                    help="成對比較的兩個方案（只看兩者圖不同的位置）")
+    args = ap.parse_args()
+    ratings = he.load_ratings(args.ratings)
     if not ratings:
         sys.exit("還沒有評分：先執行 python scripts/run_rating.py")
     # 同一格有多位評分者時取平均
@@ -56,12 +59,33 @@ def main():
     schemes = sorted({k[0] for k in human})
     print(f"評分 {len(ratings)} 筆，評分者 {sorted({r['rater'] for r in ratings})}，方案 {schemes}\n")
 
-    print("## 各方案人評平均（1–5）")
+    boards = render.load_frozen_storyboards(ROOT / "data" / "storyboards")
+    fixed = set(he.sample_positions(boards))
+    print("## 各方案人評平均（1–5；只算固定抽樣的 8 個位置，各方案才可比）")
     for sc in schemes:
-        ks = [k for k in human if k[0] == sc]
+        ks = [k for k in human if k[0] == sc and (k[1], k[2]) in fixed]
+        extra = sum(1 for k in human if k[0] == sc and (k[1], k[2]) not in fixed)
+        if not ks:
+            continue
         mi = sum(human[k]["identity"] for k in ks) / len(ks)
         mp = sum(human[k]["plot"] for k in ks) / len(ks)
-        print(f"- {sc}：角色一致 {mi:.2f}、劇情符合 {mp:.2f}（{len(ks)} 張）")
+        print(f"- {sc}：角色一致 {mi:.2f}、劇情符合 {mp:.2f}（{len(ks)} 張" + (f"；另有 {extra} 張不在固定位置）" if extra else "）"))
+
+    a, b = args.pair
+    shared = sorted({(k[1], k[2]) for k in human if k[0] == a} & {(k[1], k[2]) for k in human if k[0] == b})
+    if shared:
+        changed = he.changed_positions(DEFAULT_RENDER_ROOT, a, b, shared)
+        print(f"\n## 成對比較 {a} → {b}（兩者圖不同的 {len(changed)} 個位置；同一張圖的 {len(shared) - len(changed)} 個不計）")
+        for q, label in [("plot", "劇情符合"), ("identity", "角色一致")]:
+            d = [human[(b, s, p)][q] - human[(a, s, p)][q] for s, p in changed]
+            if d:
+                print(f"- {label}：{sum(human[(a, s, p)][q] for s, p in changed) / len(d):.2f} → "
+                      f"{sum(human[(b, s, p)][q] for s, p in changed) / len(d):.2f}"
+                      f"（變好 {sum(x > 0 for x in d)}、不變 {sum(x == 0 for x in d)}、變差 {sum(x < 0 for x in d)}）")
+        same = [(s, p) for s, p in shared if (s, p) not in changed]
+        if same:
+            close = sum(abs(human[(a, s, p)]["plot"] - human[(b, s, p)]["plot"]) <= 1 for s, p in same)
+            print(f"- 同一張圖評兩次（評分者自我一致）：劇情分差 ≤ 1 的 {close}/{len(same)}")
 
     print("\n## 人 vs GPT：劇情是否符合（人的劇情分 ≥ 4 vs GPT 判定 pass）")
     pairs = []
@@ -85,7 +109,6 @@ def main():
         print("- 不一致的格：" + "、".join(f"{k[0]} {k[1]}-{k[2]}" for h, g, k in pairs if h != g))
 
     print("\n## 人評 vs 自動指標（Spearman 等級相關）")
-    boards = render.load_frozen_storyboards(ROOT / "data" / "storyboards")
     metrics = per_panel_metrics(schemes, sorted({k[1] for k in human}), boards)
     for q, m, label in [("identity", "identity_fg", "角色一致 vs 去背 DINOv2"), ("plot", "clip", "劇情符合 vs CLIP score")]:
         xs, ys = [], []

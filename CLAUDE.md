@@ -32,7 +32,7 @@ src/comic_agent/
   storyboard.py   generate_storyboard / validate_storyboard / build_sd_prompt
   app.py          Gradio 介面（主題／範例 → 分鏡與台詞表 → 生圖 → 單格重生 → 排版下載）；renderer 可抽換
   app_logic.py    介面背後的邏輯（不 import gradio）：台詞表 ↔ 分鏡、DemoRenderer（本機無 GPU：讀 Drive 圖或占位圖）、組書
-  human_eval.py   人工抽查：固定抽 8 個位置（各方案相同）、盲測順序、存檔續評、Cohen's kappa、Spearman
+  human_eval.py   人工抽查：固定抽 8 個位置（各方案相同）或兩方案圖不同的位置、盲測順序、存檔續評、Cohen's kappa、Spearman
   evaluate.py     評估指標（CPU）：分 pass 一次載入一個模型、磁碟快取；含 SAM 去背的角色一致性
   layout.py       排版（Pillow）：台詞 → 對話框（尾巴指向說話者頭部、避開臉）、旁白 → 圖下方旁白區、封面、PDF
   reflect.py      Reflection：GPT（gpt-4.1）看圖回報事實，decide() 依規則決定 pass／revise_prompt／reseed；reflection_loop() 為不含模型的重生流程
@@ -97,9 +97,9 @@ GitHub：<https://github.com/77JoyWang77/1151-GenAI-Final>（`main`），Colab �
 
 人工抽查完成（2026-12-12，16 張）：人評 B 角色一致 4.50 vs A 2.50，但劇情 1.38 vs 2.75；GPT 評審原本對視線／朝向放水（kappa −0.05），加強制視線檢查後 81%、kappa 0.48。細節見 `docs/research_notes.md` 7.4。
 
-第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。GPT 評審合格率 B 30% → B_R 60%，但人評（2026-12-20，同 8 格）看不出 reflection 效果（劇情 3.12 → 2.75；換圖的 4 格 3 格是評審過嚴、1 格放水）；第二輪參考圖則讓人評劇情 1.38 → 3.12，兩項都贏 A。細節見 `docs/research_notes.md` 7.5、7.6。
+第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。GPT 評審合格率 B 30% → B_R 60%，但人評全部 15 個重生過的格（2026-12-20）劇情只 3.00 → 3.33（變好 3、變差 2，不顯著），GPT 改判 pass 的 9 格中人看得出變好的只有 2 格（4 格評審過嚴、3 格放水）；第二輪參考圖則讓人評劇情 1.38 → 3.12，兩項都贏 A。細節見 `docs/research_notes.md` 7.5、7.6。
 
-下一步：若要更紮實地評 reflection，補評其餘 11 格重生過的位置，或放寬評審過嚴的規則後再跑；視需要加「畫風一致性」指標與 InstantStyle。
+下一步：reflection 的瓶頸是 GPT 評審誤判（過嚴與放水都有），若要改進應先修評審再重跑；視需要加「畫風一致性」指標與 InstantStyle。
 
 方案 B 首輪已在 Colab 跑完（參考圖 6／7／5／8／8、掃描 0.2–0.4、30 格 @0.3；第二輪參考圖見 7.5；結果在 Drive，本機可由 `G:\我的雲端硬碟\02 課程\1151-AI-Final\outputs\render`（Colab 為 `/content/drive/MyDrive/02 課程/1151-AI-Final`） 直接讀取）。0.3 讓臉、服裝、畫風跨格一致；參考圖的構圖、背景（含素色底色）、顏色、姿勢都會被照抄並壓過 prompt。細節與參考圖挑選規則見 `docs/research_notes.md` 第七節。
 

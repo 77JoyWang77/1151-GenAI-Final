@@ -3,6 +3,7 @@
 用法：
     python scripts/run_rating.py                      # 評 A 與 B_s0.3 的同樣 8 格，共 16 張
     python scripts/run_rating.py --schemes A B_s0.3 B_s0.3_R
+    python scripts/run_rating.py --schemes B_s0.3 B_s0.3_R --changed-only   # 評所有重生過的格（已評過的自動略過）
 
 每評一張就存到 data/human_eval/ratings.csv，關掉再開會從沒評過的繼續。
 評完後用 scripts/analyze_ratings.py 計算平均分與人 vs GPT 的一致率。
@@ -31,12 +32,20 @@ def main():
     ap.add_argument("--schemes", nargs="+", default=["A", "B_s0.3"])
     ap.add_argument("--port", type=int, default=7862)
     ap.add_argument("--ratings", default=str(RATINGS), help="評分檔（測試時可指定暫存檔）")
+    ap.add_argument("--changed-only", action="store_true",
+                    help="改評全部 30 格中前兩個方案圖不同的位置（例如 B_s0.3 vs B_s0.3_R 重生過的格），不用固定抽樣")
     args = ap.parse_args()
     ratings_file = Path(args.ratings)
+    root = Path(args.render_root)
 
     boards = render.load_frozen_storyboards(ROOT / "data" / "storyboards")
-    queue = he.rating_queue(args.schemes, he.sample_positions(boards))
-    root = Path(args.render_root)
+    if args.changed_only:
+        everything = [(s, p["index"]) for s, b in sorted(boards.items()) for p in b["panels"]]
+        positions = he.changed_positions(root, args.schemes[0], args.schemes[1], everything)
+        print(f"{args.schemes[0]} vs {args.schemes[1]} 圖不同的位置 {len(positions)} 個：{positions}")
+    else:
+        positions = he.sample_positions(boards)
+    queue = he.rating_queue(args.schemes, positions)
 
     def png(it, panel=None):
         return root / it["scheme"] / f"story_{it['story']}" / f"panel_{(panel or it['panel']):02d}.png"

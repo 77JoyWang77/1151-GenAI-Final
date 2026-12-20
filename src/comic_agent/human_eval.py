@@ -25,6 +25,16 @@ def sample_positions(boards: dict, n: int = N_PER_SCHEME, seed: int = SAMPLE_SEE
     return sorted(random.Random(seed).sample(positions, n))
 
 
+def changed_positions(root: str | Path, scheme_a: str, scheme_b: str,
+                      positions: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """兩方案在哪些位置的圖不同（例如 reflection 重生過的格）；同一張圖的位置不用重複評。"""
+    root = Path(root)
+
+    def png(sc, s, p):
+        return root / sc / f"story_{s}" / f"panel_{p:02d}.png"
+    return [(s, p) for s, p in positions if png(scheme_a, s, p).read_bytes() != png(scheme_b, s, p).read_bytes()]
+
+
 def rating_queue(schemes: list[str], positions: list[tuple[int, int]], seed: int = SAMPLE_SEED) -> list[dict]:
     """方案 × 位置，打亂順序（盲測）。順序由 seed 與方案清單決定，可重現。"""
     items = [{"scheme": sc, "story": s, "panel": p} for sc in schemes for s, p in positions]
