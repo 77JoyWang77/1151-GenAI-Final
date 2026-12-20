@@ -97,9 +97,9 @@ GitHub：<https://github.com/77JoyWang77/1151-AI-Final>（`main`），Colab 以 
 
 人工抽查完成（2026-12-12，16 張）：人評 B 角色一致 4.50 vs A 2.50，但劇情 1.38 vs 2.75；GPT 評審原本對視線／朝向放水（kappa −0.05），加強制視線檢查後 81%、kappa 0.48。細節見 `docs/research_notes.md` 7.4。
 
-第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。GPT 評審合格率 B 30% → B_R 60%（但 B_R 本來就是同一個評審選出來的，有偏誤）。細節見 `docs/research_notes.md` 7.5。
+第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。GPT 評審合格率 B 30% → B_R 60%，但人評（2026-12-20，同 8 格）看不出 reflection 效果（劇情 3.12 → 2.75；換圖的 4 格 3 格是評審過嚴、1 格放水）；第二輪參考圖則讓人評劇情 1.38 → 3.12，兩項都贏 A。細節見 `docs/research_notes.md` 7.5、7.6。
 
-下一步：對第二輪 B／B_R 補人評（確認 reflection 不是評審自己認同自己）、排版 B_R；視需要加「畫風一致性」指標與 InstantStyle。
+下一步：排版第二輪 B；若要更紮實地評 reflection，補評其餘 11 格重生過的位置，或放寬評審過嚴的規則後再跑；視需要加「畫風一致性」指標與 InstantStyle。
 
 方案 B 首輪已在 Colab 跑完（參考圖 6／7／5／8／8、掃描 0.2–0.4、30 格 @0.3；第二輪參考圖見 7.5；結果在 Drive，本機可由 `G:\我的雲端硬碟\02 課程\1151-AI-Final\outputs\render`（Colab 為 `/content/drive/MyDrive/02 課程/1151-AI-Final`） 直接讀取）。0.3 讓臉、服裝、畫風跨格一致；參考圖的構圖、背景（含素色底色）、顏色、姿勢都會被照抄並壓過 prompt。細節與參考圖挑選規則見 `docs/research_notes.md` 第七節。
 
