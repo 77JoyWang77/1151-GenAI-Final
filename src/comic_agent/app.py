@@ -43,7 +43,10 @@ def build_app(renderer, examples: dict, make_storyboard) -> gr.Blocks:
         images, boxes = dict(images), dict(boxes)
         for p in board["panels"]:  # 逐格回傳：GPU 生圖每格要數十秒，畫好一格就先顯示
             i = p["index"]
-            images[i] = renderer.panel(board, i, attempts.get(i, 0))
+            try:
+                images[i] = renderer.panel(board, i, attempts.get(i, 0))
+            except Exception as e:  # GPU 記憶體不足、模型錯誤等，顯示在介面上
+                raise gr.Error(f"第 {i} 格生圖失敗：{type(e).__name__}: {e}")
             boxes[i] = renderer.speaker_boxes(board, i, attempts.get(i, 0))
             yield images, boxes, gallery(board, images)
 
