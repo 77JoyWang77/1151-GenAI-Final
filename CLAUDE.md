@@ -55,6 +55,7 @@ scripts/
   build_notebooks.py  產生所有 notebooks/*.ipynb 的唯一來源（共用 cell 只寫一次、含語法檢查）；改 notebook 請改這裡再重跑
   set_art_style.py    統一替換凍結分鏡的 art_style 並重建 sd_prompts（不呼叫 LLM）
   make_figures.py     發表用圖（問題對照、方案比較、reflection 前後、人評散佈圖、scale 掃描）→ outputs/figures/
+  presentation/       簡報 PDF、demo 影片（TTS、剪接、字幕）、Gradio 錄影與 Colab 截圖的腳本
 runs/                 Colab「儲存至 GitHub」存回的已執行 notebook（含輸出，供檢視結果；存回前確認輸出沒有密碼或金鑰）
 docs/proposal.md      企畫書（主版本，線上版已停止更新）
 docs/research_notes.md  相關研究調查、採用／不採用理由、待確認清單
@@ -87,7 +88,7 @@ data/storyboards/     凍結的 5 份實驗分鏡（納入版本控制，供 Col
 | 3. IP-Adapter、LoRA | IP-Adapter（方案 B）提前進行：`02_ip_adapter.ipynb` 已用第二輪參考圖重跑 30 格（scale 0.3；首輪備份 `B_s0.3_v1`）。LoRA 決定不做（時間不足），報告列為未來方向 |
 | 4. Reflection loop | 看圖檢查完成（gpt-4.1，A／B 各 30 格，抽查動作判斷合理 94%）；重生 `03_reflect_regen.ipynb` 已在 Colab 對第二輪 B 跑完 → Drive `B_s0.3_R`（16/30 格最終 pass，14 格重生 3 次仍不合格） |
 | 5. 排版、Gradio、一致性實驗 | 排版完成（`make_book.py`，A 與第二輪 B@0.3 各 5 本；首輪 B 的書移到 `outputs/books/B_s0.3_v1`）；一致性實驗 A vs B 完成；Gradio：本機示範模式（DemoRenderer）＋ Colab 現場生圖（`04_app`，已在 T4 上走完新主題 → 分鏡 → 6 格生圖 → 重生 → 排版 PDF） |
-| 6. 繳交 | **完成（2026-12-21）**：簡報 PDF 22 頁＋ demo 影片 2:44（YouTube 不公開 <https://youtu.be/PaVpoSbAdQk>，曉臻語音，含 Colab 現場操作錄影）。簡報、影片、錄影素材在 `outputs/presentation/`（不納入版本控制）；投影片 HTML→PDF、影片合成、錄影的腳本放在 session 暫存區，沒有進 repo |
+| 6. 繳交 | **完成（2026-12-21）**：簡報 PDF 22 頁＋ demo 影片 2:44（YouTube 不公開 <https://youtu.be/PaVpoSbAdQk>，曉臻語音，含 Colab 現場操作錄影）。簡報、影片、錄影素材在 `outputs/presentation/`（不納入版本控制）；投影片 HTML→PDF、影片合成、錄影的腳本在 `scripts/presentation/`（用法見該資料夾 README） |
 
 已知待處理：
 
