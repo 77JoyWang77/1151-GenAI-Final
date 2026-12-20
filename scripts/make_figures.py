@@ -57,20 +57,52 @@ def strip_figure(rows, title, out, subtitle=None):
     print(f"[OK] {out}")
 
 
+def grid_figure(scheme, story, title, out, subtitle=None, cols=3):
+    """單一方案的 6 格排成 2×3 大圖，填滿標題下方的空間。"""
+    fig = plt.figure(figsize=(W, H), dpi=DPI, facecolor=SURFACE)
+    fig.text(0.04, 0.93, title, fontsize=34, color=INK, weight="bold")
+    if subtitle:
+        fig.text(0.04, 0.885, subtitle, fontsize=20, color=INK2)
+    rows, gap_px, cap_px = 2, 24, 40
+    top_px, bottom_px = 0.15 * H * DPI, 0.03 * H * DPI  # 標題區、下緣留白（px）
+    size_px = (H * DPI - top_px - bottom_px - rows * cap_px - (rows - 1) * gap_px) / rows
+    x0_px = (W * DPI - cols * size_px - (cols - 1) * gap_px) / 2
+    for k in range(rows * cols):
+        r, c = divmod(k, cols)
+        x = x0_px + c * (size_px + gap_px)
+        y = H * DPI - top_px - (r + 1) * (size_px + cap_px) - r * gap_px + cap_px  # 圖的下緣（由下往上算）
+        ax = fig.add_axes([x / (W * DPI), y / (H * DPI), size_px / (W * DPI), size_px / (H * DPI)])
+        ax.imshow(panel(scheme, story, k + 1))
+        ax.axis("off")
+        fig.text((x + size_px / 2) / (W * DPI), (y - 8) / (H * DPI), f"第 {k + 1} 格", fontsize=18, color=INK2,
+                 ha="center", va="top")
+    fig.savefig(out, facecolor=SURFACE)
+    plt.close(fig)
+    print(f"[OK] {out}")
+
+
 def reflect_figure(cases, out):
     """cases: [(故事, 格, 劇情描述, GPT 指出的缺漏, 人評前, 人評後)]"""
     fig = plt.figure(figsize=(W, H), dpi=DPI, facecolor=SURFACE)
     fig.text(0.04, 0.93, "Reflection：GPT 看圖指出缺漏 → 改 prompt 重生", fontsize=34, color=INK, weight="bold")
     fig.text(0.04, 0.885, "15 格重生中，人評看得出明顯變好的例子（人評劇情符合 1–5 分）", fontsize=20, color=INK2)
+    img_w, pair_gap, case_gap = 0.19, 0.04, 0.08  # 圖寬（figure 比例）、前後兩張間距（放箭頭）、兩組間距
+    img_h = img_w * W / H
+    group_w = 2 * img_w + pair_gap
+    x_start = (1 - (2 * group_w + case_gap)) / 2
+    img_y = 0.405 - img_h / 2  # 圖＋上方兩行文字＋下方圖說，整組在標題下方（0–0.86）置中
     for k, (story, idx, text, missing, before, after) in enumerate(cases):
-        x0 = 0.04 + k * 0.48
-        fig.text(x0, 0.82, f"故事 {story} 第 {idx} 格：{text}", fontsize=19, color=INK)
-        fig.text(x0, 0.78, f"GPT：缺「{missing}」", fontsize=19, color=INK2)
+        x0 = x_start + k * (group_w + case_gap)
+        fig.text(x0, img_y + img_h + 0.075, f"故事 {story} 第 {idx} 格：{text}", fontsize=20, color=INK, weight="bold")
+        fig.text(x0, img_y + img_h + 0.03, f"GPT 指出缺少「{missing}」→ 改 prompt 重生", fontsize=19, color=INK2)
         for j, (scheme, label, score) in enumerate([("B_s0.3", "重生前", before), ("B_s0.3_R", "重生後", after)]):
-            ax = fig.add_axes([x0 + j * 0.225, 0.14, 0.21, 0.21 * W / H])
+            x = x0 + j * (img_w + pair_gap)
+            ax = fig.add_axes([x, img_y, img_w, img_h])
             ax.imshow(panel(scheme, story, idx))
             ax.axis("off")
-            fig.text(x0 + j * 0.225 + 0.105, 0.09, f"{label}　人評 {score} 分", fontsize=20, color=INK, ha="center")
+            fig.text(x + img_w / 2, img_y - 0.045, f"{label}　人評 {score} 分", fontsize=20,
+                     color=INK if j else INK2, weight="bold" if j else "normal", ha="center")
+        fig.text(x0 + img_w + pair_gap / 2, img_y + img_h / 2, "→", fontsize=40, color=INK2, ha="center", va="center")
     fig.savefig(out, facecolor=SURFACE)
     plt.close(fig)
     print(f"[OK] {out}")
@@ -122,8 +154,8 @@ def results_figure(out):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    strip_figure([("只用 prompt\n（方案 A）", "A", 3)], "問題：同一個角色，每一格都長得不一樣",
-                 OUT / "01_problem.png", "故事 3《雨天裡的溫暖小幫手》：雨衣、雨傘的顏色每格都在變")
+    grid_figure("A", 3, "問題：同一個角色，每一格都長得不一樣", OUT / "01_problem.png",
+                "只用 prompt（方案 A）｜故事 3《雨天裡的溫暖小幫手》：雨衣、雨傘的顏色每格都在變")
     strip_figure([("A：只用 prompt", "A", 1), ("B：首輪參考圖", "B_s0.3_v1", 1), ("B：第二輪參考圖", "B_s0.3", 1)],
                  "方案比較：IP-Adapter 讓角色一致，但參考圖會被照抄", OUT / "02_schemes.png",
                  "故事 1《小女孩第一次去海邊》；首輪參考圖是正面半身 → 每格都正面看鏡頭")
