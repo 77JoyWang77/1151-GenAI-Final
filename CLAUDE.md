@@ -20,7 +20,7 @@
 - LLM：OpenAI API，模型由 `.env` 的 `OPENAI_MODEL` 控制（預設 `gpt-4.1-mini`）。預算約 5 美金，避免不必要的呼叫。
 - 結構化輸出：`client.responses.parse(..., text_format=PydanticModel)`。
 - 所有 LLM 呼叫經過 `src/comic_agent/llm.py` 的 `structured_call()`，自帶磁碟快取 `.cache/llm/`；可附圖（`images=`）、可設 temperature。
-- Reflection 評審用 `gpt-4.1`（mini 會漏看明顯物件）；分鏡仍用 `.env` 的 `OPENAI_MODEL`。累計 API 花費約 0.86 美金（2026-12-12）。
+- Reflection 評審用 `gpt-4.1`（mini 會漏看明顯物件）；分鏡仍用 `.env` 的 `OPENAI_MODEL`。累計 API 花費約 1.30 美金（2026-12-20）。
 - 圖像：HuggingFace `diffusers`、`peft`（LoRA）、`open_clip`。
 
 ## 專案結構
@@ -97,9 +97,9 @@ GitHub：<https://github.com/77JoyWang77/1151-AI-Final>（`main`），Colab 以 
 
 人工抽查完成（2026-12-12，16 張）：人評 B 角色一致 4.50 vs A 2.50，但劇情 1.38 vs 2.75；GPT 評審原本對視線／朝向放水（kappa −0.05），加強制視線檢查後 81%、kappa 0.48。細節見 `docs/research_notes.md` 7.4。
 
-第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。細節見 `docs/research_notes.md` 7.5。
+第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。GPT 評審合格率 B 30% → B_R 60%（但 B_R 本來就是同一個評審選出來的，有偏誤）。細節見 `docs/research_notes.md` 7.5。
 
-下一步：對 `B_s0.3`、`B_s0.3_R` 跑 `run_reflect.py` 比較 GPT 評審合格率（約 0.3 美金）；視需要對第二輪 B／B_R 補人評、排版 B_R；視需要加「畫風一致性」指標與 InstantStyle。
+下一步：對第二輪 B／B_R 補人評（確認 reflection 不是評審自己認同自己）、排版 B_R；視需要加「畫風一致性」指標與 InstantStyle。
 
 方案 B 首輪已在 Colab 跑完（參考圖 6／7／5／8／8、掃描 0.2–0.4、30 格 @0.3；第二輪參考圖見 7.5；結果在 Drive，本機可由 `G:\我的雲端硬碟\02 課程\1151-AI-Final\outputs\render`（Colab 為 `/content/drive/MyDrive/02 課程/1151-AI-Final`） 直接讀取）。0.3 讓臉、服裝、畫風跨格一致；參考圖的構圖、背景（含素色底色）、顏色、姿勢都會被照抄並壓過 prompt。細節與參考圖挑選規則見 `docs/research_notes.md` 第七節。
 
