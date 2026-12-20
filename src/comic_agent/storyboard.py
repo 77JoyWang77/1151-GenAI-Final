@@ -53,6 +53,7 @@ def generate_storyboard(
         model=model,
         use_cache=use_cache,
         validate=lambda s: validate_storyboard(s, n_panels),
+        retries=2,
     )
     return sb
 
@@ -61,6 +62,8 @@ def generate_storyboard(
 # 實際 tokens ÷ 粗估平均 1.09，故 75 / 1.09 ≈ 68。
 MAX_CLIP_TOKENS = 68
 MAX_CHARS_PER_PANEL = 2  # 範圍以單一主角為底線，多角色同框是彈性目標
+# prompt 要求 12 詞；硬性上限放寬到 15，凍結分鏡（最長 14 詞）仍合格
+MAX_APPEARANCE_WORDS = 15
 
 
 def estimate_clip_tokens(text: str) -> int:
@@ -77,6 +80,11 @@ def validate_storyboard(sb: Storyboard, n_panels: int | None = None) -> None:
     errors = []
     if n_panels is not None and len(sb.panels) != n_panels:
         errors.append(f"格數 {len(sb.panels)} ≠ 要求的 {n_panels}")
+    for c in sb.characters:
+        words = len(re.findall(r"[A-Za-z']+", c.appearance))
+        if words > MAX_APPEARANCE_WORDS:
+            errors.append(f"角色 {c.id} 的 appearance 有 {words} 個英文詞，請縮到 12 個以內，"
+                          "只留髮型髮色、服裝配色、配件等辨識特徵（表情、體型形容詞拿掉）")
     for p in sb.panels:
         unknown = set(p.characters) - ids
         if unknown:
@@ -88,7 +96,9 @@ def validate_storyboard(sb: Storyboard, n_panels: int | None = None) -> None:
                 errors.append(f"第 {p.index} 格說話者 '{d.speaker}' 未定義")
         n = estimate_clip_tokens(build_sd_prompt(sb, p))
         if n > MAX_CLIP_TOKENS:
-            errors.append(f"第 {p.index} 格 SD prompt 約 {n} tokens，超過 {MAX_CLIP_TOKENS}")
+            errors.append(f"第 {p.index} 格 SD prompt 約 {n} tokens，超過 {MAX_CLIP_TOKENS}"
+                          f"（= art_style + 同框 {len(p.characters)} 個角色的 appearance + image_prompt；"
+                          "請縮短 appearance 或這格的 image_prompt）")
     if errors:
         raise ValueError("分鏡驗證失敗：\n- " + "\n- ".join(errors))
 

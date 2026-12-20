@@ -355,10 +355,12 @@ class _FakeClient:
     def __init__(self, results):
         self.results = list(results)
         self.calls = 0
+        self.inputs = []
         self.responses = self
 
     def parse(self, **kwargs):
         self.calls += 1
+        self.inputs.append(kwargs["input"])
         return SimpleNamespace(output_parsed=self.results.pop(0), output_text="")
 
 
@@ -373,6 +375,9 @@ def test_cache_only_stores_valid(bad):
         llm._client = _FakeClient([bad, good])
         assert call() == good and llm._client.calls == 2
         assert len(list(Path(tmp).iterdir())) == 1
+        # 重試時把驗證錯誤附給模型（第一次 2 則訊息，重試 3 則且含錯誤內容）
+        first, retry = llm._client.inputs
+        assert len(first) == 2 and len(retry) == 3 and "分鏡驗證失敗" in retry[2]["content"]
 
         # 2. 舊快取不合格 → 視為沒有快取，重新呼叫
         next(Path(tmp).iterdir()).write_text(bad.model_dump_json(), encoding="utf-8")

@@ -72,7 +72,7 @@ def structured_call(
 ) -> T:
     """呼叫 LLM 並解析成 pydantic 物件。
 
-    validate 不通過（拋 ValueError）時重新呼叫，最多 retries 次；
+    validate 不通過（拋 ValueError）時把錯誤訊息附給模型重新呼叫，最多 retries 次；
     只有通過驗證的結果才寫入快取，避免壞結果被永久快取。
     images：要一起給模型看的圖檔路徑（例如 reflection 的看圖檢查）；圖的內容也是快取 key 的一部分。
     temperature：None 表示用模型預設值；需要穩定輸出時（例如品質檢查）設 0。
@@ -94,12 +94,13 @@ def structured_call(
 
     last_error: ValueError | None = None
     for _ in range(retries + 1):
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user_content}]
+        if last_error is not None:
+            # 把驗證錯誤告訴模型；只重送同一個 prompt 時模型常犯同樣的錯
+            messages.append({"role": "user", "content": f"上一版輸出沒有通過程式驗證，請修正以下問題後重新輸出完整結果：\n{last_error}"})
         resp = _get_client().responses.parse(
             model=model,
-            input=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user_content},
-            ],
+            input=messages,
             text_format=schema,
             **extra,
         )
