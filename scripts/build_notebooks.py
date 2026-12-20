@@ -698,6 +698,123 @@ for story_no in STORIES:
 ''')
 
 
+# ==== 04：Gradio 介面（現場生圖）====
+
+start("04_app.ipynb")
+
+md('''
+# 04 繪本生成 Agent：Gradio 介面（Colab 現場生圖）
+
+本機沒有 GPU，只能讀預先生成的圖；這份 notebook 在 T4 上把介面接上真正的 SDXL，產生公開網址（`gradio.live`）。
+
+流程：輸入主題 → LLM 產生分鏡 → **自動生成主角參考圖** → SDXL ＋ IP-Adapter（scale 0.3）逐格生圖 → 單格重生（換 seed）→ 修改台詞 → 排版下載 PDF
+
+- 參考圖：主角三分之四側面全身立繪（與實驗第二輪相同的視角），每份分鏡自動生成一次；實驗中是人工從 8 張候選挑選，這裡取第一張
+- 每格約 30 秒；6 格加參考圖約 3–4 分鐘
+- 不需要掛載 Google Drive
+
+**執行前**：T4 GPU；左側「鑰匙」Secrets 需有 `OPENAI_API_KEY`（產生分鏡用），開啟 Notebook access。
+''')
+
+code('''
+# ==== 設定 ====
+REPO_URL = "https://github.com/77JoyWang77/1151-GenAI-Final.git"
+REPO_DIR = "/content/1151-AI-Final"
+IP_SCALE = 0.3             # 實驗選定的 IP-Adapter scale
+ART_STYLE = "children's picture book, gouache illustration, flat bold colors"  # 與凍結分鏡相同的畫風
+CPU_OFFLOAD = False        # 若出現 CUDA out of memory 改成 True（較慢）
+''')
+md(CLONE_MD)
+code(CLONE_CODE)
+code(PIP_CODE.rstrip("\n") + " openai gradio\n")
+
+code('''
+import os
+
+from google.colab import userdata
+
+key = (userdata.get("OPENAI_API_KEY") or "").strip()
+assert key.startswith("sk-"), "請在 Colab Secrets 新增 OPENAI_API_KEY（OpenAI 的 key，以 sk- 開頭），並開啟 Notebook access"
+os.environ["OPENAI_API_KEY"] = key
+del key
+print("OpenAI key 已設定")
+''')
+
+code('''
+import importlib
+import sys
+
+if f"{REPO_DIR}/src" not in sys.path:
+    sys.path.insert(0, f"{REPO_DIR}/src")
+importlib.invalidate_caches()
+from comic_agent import NEGATIVE_PROMPT, Storyboard, build_sd_prompt, generate_storyboard, render
+from comic_agent.app import build_app
+
+CONFIG = render.GenConfig()
+''')
+md(LOAD_SDXL_MD)
+code(LOAD_SDXL_CODE)
+
+md('''
+### 生圖後端與啟動介面
+
+執行後會印出 `https://xxxx.gradio.live` 公開網址（72 小時內有效），用瀏覽器打開即可操作。
+''')
+
+code('''
+from PIL import Image
+
+pipe.load_ip_adapter("h94/IP-Adapter", subfolder="sdxl_models", weight_name="ip-adapter-plus_sdxl_vit-h.safetensors",
+                     image_encoder_folder="models/image_encoder")
+BLANK = Image.new("RGB", (224, 224), "white")
+
+
+def sdxl(prompt, negative, seed, ip_image, scale):
+    pipe.set_ip_adapter_scale(scale)
+    generator = torch.Generator("cpu").manual_seed(seed)
+    return pipe(prompt=prompt, negative_prompt=negative, num_inference_steps=CONFIG.steps,
+                guidance_scale=CONFIG.cfg, width=CONFIG.width, height=CONFIG.height,
+                generator=generator, ip_adapter_image=ip_image).images[0]
+
+
+class SDXLRenderer:
+    """build_app 的生圖後端：每份分鏡先生主角參考圖，再以 IP-Adapter 逐格生圖。"""
+
+    def __init__(self):
+        self.refs = {}  # 分鏡 → 主角參考圖（同一份分鏡只生一次）
+
+    def reference(self, board):
+        hero = render.protagonist(board)
+        key = (board["title"], hero["id"], hero["appearance"])
+        if key not in self.refs:
+            view = render.REFERENCE_VIEWS["three_quarter"][1]
+            prompt = ", ".join([board["art_style"], view, f"{hero['id']}: {hero['appearance']}"])
+            negative = f"{NEGATIVE_PROMPT}, {render.REFERENCE_NEGATIVE}"
+            self.refs[key] = sdxl(prompt, negative, 9001, BLANK, 0.0)  # scale 0：參考圖本身只靠 prompt
+        return self.refs[key]
+
+    def panel(self, board, panel_index, attempt=0):
+        sb = Storyboard.model_validate(board)
+        panel = next(p for p in sb.panels if p.index == panel_index)
+        seed = render.panel_seed(board.get("_story_no", 9), panel_index) + 1000 * attempt  # 重生 = 換 seed
+        return sdxl(build_sd_prompt(sb, panel), NEGATIVE_PROMPT, seed, self.reference(board), IP_SCALE)
+
+    def speaker_boxes(self, board, panel_index, attempt=0):
+        return {}  # 不做角色偵測：對話框不畫尾巴
+
+
+def make_storyboard(topic, n_panels):
+    sb = generate_storyboard(topic, n_panels=n_panels)
+    return sb.model_copy(update={"art_style": ART_STYLE}).model_dump()
+
+
+boards = render.load_frozen_storyboards(f"{REPO_DIR}/data/storyboards")
+examples = {f"{n}. {b['title']}": {**b, "_story_no": n} for n, b in boards.items()}
+app = build_app(SDXLRenderer(), examples, make_storyboard)
+app.queue().launch(share=True)
+''')
+
+
 # ==== 寫檔 ====
 
 for name, nb_cells in notebooks.items():

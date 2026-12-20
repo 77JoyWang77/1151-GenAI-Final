@@ -41,11 +41,11 @@ def build_app(renderer, examples: dict, make_storyboard) -> gr.Blocks:
         if not board:
             raise gr.Error("請先產生或載入分鏡")
         images, boxes = dict(images), dict(boxes)
-        for p in board["panels"]:
+        for p in board["panels"]:  # 逐格回傳：GPU 生圖每格要數十秒，畫好一格就先顯示
             i = p["index"]
             images[i] = renderer.panel(board, i, attempts.get(i, 0))
             boxes[i] = renderer.speaker_boxes(board, i, attempts.get(i, 0))
-        return images, boxes, gallery(board, images)
+            yield images, boxes, gallery(board, images)
 
     def regen_panel(index, board, images, boxes, attempts):
         if not images:
