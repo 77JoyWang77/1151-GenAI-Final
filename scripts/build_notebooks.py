@@ -758,7 +758,7 @@ code(LOAD_SDXL_CODE)
 md('''
 ### 生圖後端與啟動介面
 
-執行後會印出 `https://xxxx.gradio.live` 公開網址（72 小時內有效），用瀏覽器打開即可操作。
+執行後會印出 `https://xxxx.gradio.live` 公開網址（72 小時內有效）與登入密碼；GPU 一次只處理一個請求。
 ''')
 
 code('''
@@ -810,8 +810,13 @@ def make_storyboard(topic, n_panels):
 
 boards = render.load_frozen_storyboards(f"{REPO_DIR}/data/storyboards")
 examples = {f"{n}. {b['title']}": {**b, "_story_no": n} for n, b in boards.items()}
+import secrets
+
+# 公開網址任何人都打得開，而「產生分鏡」會用你的 OpenAI key 付費：加上登入，密碼每次啟動隨機產生
+PASSWORD = secrets.token_urlsafe(9)
+print(f"登入帳號：demo　密碼：{PASSWORD}（只印在這裡，不要公開分享）")
 app = build_app(SDXLRenderer(), examples, make_storyboard)
-app.queue().launch(share=True)
+app.queue(default_concurrency_limit=1).launch(share=True, auth=("demo", PASSWORD))
 ''')
 
 
