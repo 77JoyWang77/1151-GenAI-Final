@@ -84,7 +84,7 @@ data/storyboards/     凍結的 5 份實驗分鏡（納入版本控制，供 Col
 | 2. Colab 跑通 SDXL 逐格生圖 | 流程已在 Colab 跑通（watercolor 版 30 格：同 seed 像素差 0、每格 25 秒、實際 tokens 最長 61、實際/粗估 1.09 → `MAX_CLIP_TOKENS=68`）。畫風比較後改用 gouache；**方案 A 已以 gouache 重跑完成**（Drive `render/A` 每格 json 記錄為 gouache） |
 | 3. IP-Adapter、LoRA | IP-Adapter（方案 B）提前進行：`02_ip_adapter.ipynb` 已用第二輪參考圖重跑 30 格（scale 0.3；首輪備份 `B_s0.3_v1`）。LoRA 未開始 |
 | 4. Reflection loop | 看圖檢查完成（gpt-4.1，A／B 各 30 格，抽查動作判斷合理 94%）；重生 `03_reflect_regen.ipynb` 已在 Colab 對第二輪 B 跑完 → Drive `B_s0.3_R`（16/30 格最終 pass，14 格重生 3 次仍不合格） |
-| 5. 排版、Gradio、一致性實驗 | 排版完成（`make_book.py`，A 與 B@0.3 各 5 本）；一致性實驗 A vs B 完成；Gradio 骨架完成（本機示範模式，已用 gradio_client 走完整流程）；SDXL renderer 未接（需 GPU） |
+| 5. 排版、Gradio、一致性實驗 | 排版完成（`make_book.py`，A 與第二輪 B@0.3 各 5 本；首輪 B 的書移到 `outputs/books/B_s0.3_v1`）；一致性實驗 A vs B 完成；Gradio 骨架完成（本機示範模式，已用 gradio_client 走完整流程）；SDXL renderer 未接（需 GPU） |
 
 已知待處理：
 
@@ -99,7 +99,7 @@ GitHub：<https://github.com/77JoyWang77/1151-AI-Final>（`main`），Colab 以 
 
 第二輪參考圖＋reflection（2026-12-12）：去背一致性 A 0.572／B v1 0.717／B 第二輪 0.672／B_R 0.694；第二輪換回 CLIP +3.8%、多樣性 +9%，reflection 再 +3% 一致性、+11% 多樣性、CLIP 持平。GPT 評審合格率 B 30% → B_R 60%，但人評（2026-12-20，同 8 格）看不出 reflection 效果（劇情 3.12 → 2.75；換圖的 4 格 3 格是評審過嚴、1 格放水）；第二輪參考圖則讓人評劇情 1.38 → 3.12，兩項都贏 A。細節見 `docs/research_notes.md` 7.5、7.6。
 
-下一步：排版第二輪 B；若要更紮實地評 reflection，補評其餘 11 格重生過的位置，或放寬評審過嚴的規則後再跑；視需要加「畫風一致性」指標與 InstantStyle。
+下一步：若要更紮實地評 reflection，補評其餘 11 格重生過的位置，或放寬評審過嚴的規則後再跑；視需要加「畫風一致性」指標與 InstantStyle。
 
 方案 B 首輪已在 Colab 跑完（參考圖 6／7／5／8／8、掃描 0.2–0.4、30 格 @0.3；第二輪參考圖見 7.5；結果在 Drive，本機可由 `G:\我的雲端硬碟\02 課程\1151-AI-Final\outputs\render`（Colab 為 `/content/drive/MyDrive/02 課程/1151-AI-Final`） 直接讀取）。0.3 讓臉、服裝、畫風跨格一致；參考圖的構圖、背景（含素色底色）、顏色、姿勢都會被照抄並壓過 prompt。細節與參考圖挑選規則見 `docs/research_notes.md` 第七節。
 
